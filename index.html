@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI WordCounter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .mark-highlight {
+            background-color: rgba(255, 215, 0, 0.2);
+            padding: 2px 0;
+            border-radius: 3px;
+            border-bottom: 2px solid gold;
+        }
+        .progress-bar {
+            transition: width 0.5s ease-in-out;
+        }
+        .pomodoro-active {
+            box-shadow: 0 0 15px rgba(79, 70, 229, 0.6);
+        }
+        .keyword-cloud span {
+            display: inline-block;
+            margin: 4px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            background: rgba(79, 70, 229, 0.1);
+            transition: all 0.3s ease;
+        }
+        .keyword-cloud span:hover {
+            transform: scale(1.05);
+            background: rgba(79, 70, 229, 0.2);
+        }
+        .animate-pulse-slow {
+            animation: pulse 3s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg text-gray-800">
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 p-6 glass-effect rounded-2xl shadow-lg">
+            <h1 class="text-3xl font-bold text-white mb-4 md:mb-0">
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-yellow-200 to-pink-200">AI WordCounter</span>
+            </h1>
+            <div class="flex flex-col md:flex-row items-start md:items-center gap-4">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <div class="relative">
+                        <input type="checkbox" class="sr-only" id="theme-toggle">
+                        <div class="w-14 h-7 bg-gray-700 rounded-full"></div>
+                        <div class="dot absolute left-1 top-1 bg-white w-5 h-5 rounded-full transition transform"></div>
+                    </div>
+                    <span class="text-white text-sm">Dark Mode</span>
+                </label>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-md" id="save-btn">
+                        Save
+                    </button>
+                    <button class="px-4 py-2 rounded-lg bg-white text-indigo-700 hover:bg-gray-100 transition-colors shadow-md" id="export-txt">
+                        Export TXT
+                    </button>
+                    <button class="px-4 py-2 rounded-lg bg-white text-indigo-700 hover:bg-gray-100 transition-colors shadow-md" id="export-pdf">
+                        Export PDF
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Editor Section -->
+            <section class="lg:col-span-3 bg-white p-6 rounded-2xl shadow-lg">
+                <input id="document-title" class="w-full mb-4 p-3 rounded-lg bg-gray-100 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                    placeholder="Document title..." value="Untitled Document" />
+                
+                <textarea id="editor" rows="14" class="w-full p-4 rounded-lg resize-y bg-white border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:outline-none transition-colors shadow-sm" 
+                    placeholder="Start typing, paste text, or click AI -> Improve...">Welcome to AI WordCounter! This is a powerful writing tool that helps you improve your writing, check grammar, and track your progress. 
+
+Try typing or pasting your text here, then use the tools on the right to analyze and improve your writing.
+
+You can set writing goals, use the Pomodoro timer to stay focused, and even simulate AI responses to see how the tool works.</textarea>
+
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between mt-4 gap-4">
+                    <div class="flex gap-4 items-center flex-wrap">
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Words: <strong id="word-count">0</strong>
+                        </div>
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Chars: <strong id="char-count">0</strong>
+                        </div>
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Sentences: <strong id="sentence-count">0</strong>
+                        </div>
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Paragraphs: <strong id="paragraph-count">0</strong>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 items-center flex-wrap">
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Reading: <strong id="reading-time">0 min</strong>
+                        </div>
+                        <div class="text-sm bg-gray-100 px-3 py-1 rounded-full">
+                            Speaking: <strong id="speaking-time">0 min</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <button class="px-4 py-2 rounded-lg border border-indigo-300 hover:bg-indigo-100 transition-colors shadow-sm flex items-center gap-2 ai-btn" data-action="improve">
+                        <span>AI Improve</span>
+                    </button>
+                    <button class="px-4 py-2 rounded-lg border border-indigo-300 hover:bg-indigo-100 transition-colors shadow-sm flex items-center gap-2 ai-btn" data-action="rewrite">
+                        <span>AI Rewrite</span>
+                    </button>
+                    <button class="px-4 py-2 rounded-lg border border-indigo-300 hover:bg-indigo-100 transition-colors shadow-sm flex items-center gap-2 ai-btn" data-action="summarize">
+                        <span>AI Summarize</span>
+                    </button>
+                    <button class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-100 transition-colors shadow-sm" id="grammar-btn">
+                        Grammar Check
+                    </button>
+                    <button class="px-4 py-2 rounded-lg border border-red-300 hover:bg-red-100 transition-colors shadow-sm" id="clear-btn">
+                        Clear
+                    </button>
+                </div>
+
+                <div id="grammar-results" class="hidden mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                    <h3 class="font-semibold text-yellow-800 mb-2">Grammar Suggestions</h3>
+                    <ul class="list-disc pl-5 text-sm text-yellow-700" id="suggestions-list">
+                        <!-- Grammar suggestions will appear here -->
+                    </ul>
+                </div>
+
+                <div class="mt-6">
+                    <label class="block text-sm font-medium mb-2">Preview</label>
+                    <div id="preview" class="p-4 bg-gray-50 border border-gray-300 rounded-lg min-h-[100px] max-h-96 overflow-y-auto">
+                        <!-- Preview content will appear here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tools Sidebar -->
+            <aside class="space-y-6">
+                <!-- Goal Setting -->
+                <div class="p-5 bg-white rounded-2xl shadow-md">
+                    <h3 class="font-semibold mb-3 text-lg">Writing Goal</h3>
+                    <div class="flex items-center gap-3 mb-3">
+                        <input id="word-goal" type="number" value="500" class="w-20 p-2 rounded-lg bg-gray-100 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                        <span class="text-sm">words</span>
+                    </div>
+                    <div class="w-full bg-gray-200 h-3 rounded-full overflow-hidden mb-2">
+                        <div id="goal-progress" class="h-full bg-gradient-to-r from-green-500 to-green-600 rounded-full progress-bar" style="width: 0%"></div>
+                    </div>
+                    <div class="text-sm text-center">
+                        <span id="progress-text">0/500 words (0%)</span>
+                    </div>
+                </div>
+
+                <!-- Keywords -->
+                <div class="p-5 bg-white rounded-2xl shadow-md">
+                    <h3 class="font-semibold mb-3 text-lg">Top Keywords</h3>
+                    <div id="keyword-cloud" class="keyword-cloud text-sm">
+                        <!-- Keywords will appear here -->
+                    </div>
+                </div>
+
+                <!-- Pomodoro Timer -->
+                <div class="p-5 bg-white rounded-2xl shadow-md">
+                    <h3 class="font-semibold mb-3 text-lg">Pomodoro Timer</h3>
+                    <div id="timer-display" class="text-2xl font-mono text-center mb-4 bg-gray-100 py-3 rounded-lg">25:00</div>
+                    <div class="flex gap-3">
+                        <button id="start-pomodoro" class="flex-1 px-4 py-2 rounded-lg bg-green-500 hover:bg-green-600 text-white transition-colors shadow-md">
+                            Start
+                        </button>
+                        <button id="reset-pomodoro" class="flex-1 px-4 py-2 rounded-lg bg-gray-500 hover:bg-gray-600 text-white transition-colors shadow-md">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Projects -->
+                <div class="p-5 bg-white rounded-2xl shadow-md">
+                    <h3 class="font-semibold mb-3 text-lg">Projects</h3>
+                    <div class="max-h-60 overflow-y-auto space-y-3 mb-4" id="projects-list">
+                        <!-- Projects will appear here -->
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="new-project-title" class="flex-1 p-2 rounded-lg bg-gray-100 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" 
+                            placeholder="New project title" />
+                        <button id="create-project" class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-md">
+                            Create
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Activity Log -->
+                <div class="p-5 bg-white rounded-2xl shadow-md">
+                    <h3 class="font-semibold mb-3 text-lg">Activity Log</h3>
+                    <ul class="max-h-60 overflow-y-auto space-y-2 text-sm" id="activity-log">
+                        <!-- Activity log will appear here -->
+                    </ul>
+                </div>
+            </aside>
+        </div>
+
+        <footer class="mt-8 text-center text-white py-4 text-sm">
+            Made with ❤️ — AI WordCounter helps you write better and more efficiently.
+        </footer>
+    </div>
+
+    <script>
+        // Initialize variables
+        const { jsPDF } = window.jspdf;
+        let grammarMatches = [];
+        let isDarkMode = false;
+        let pomodoroInterval = null;
+        let pomodoroSecondsLeft = 25 * 60;
+        let projects = [];
+        let activityLog = [];
+        let currentText = "";
+
+        // DOM Elements
+        const themeToggle = document.getElementById('theme-toggle');
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const wordCount = document.getElementById('word-count');
+        const charCount = document.getElementById('char-count');
+        const sentenceCount = document.getElementById('sentence-count');
+        const paragraphCount = document.getElementById('paragraph-count');
+        const readingTime = document.getElementById('reading-time');
+        const speakingTime = document.getElementById('speaking-time');
+        const goalProgress = document.getElementById('goal-progress');
+        const progressText = document.getElementById('progress-text');
+        const wordGoal = document.getElementById('word-goal');
+        const timerDisplay = document.getElementById('timer-display');
+        const startPomodoroBtn = document.getElementById('start-pomodoro');
+        const resetPomodoroBtn = document.getElementById('reset-pomodoro');
+        const keywordCloud = document.getElementById('keyword-cloud');
+        const projectsList = document.getElementById('projects-list');
+        const activityLogList = document.getElementById('activity-log');
+        const newProjectTitle = document.getElementById('new-project-title');
+        const grammarResults = document.getElementById('grammar-results');
+        const suggestionsList = document.getElementById('suggestions-list');
+
+        // Initialize the application
+        function init() {
+            // Load saved data if available
+            loadSavedData();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Calculate initial stats
+            calculateStats();
+            
+            // Update preview
+            updatePreview();
+            
+            // Update keyword cloud
+            updateKeywordCloud();
+            
+            // Update projects list
+            updateProjectsList();
+            
+            // Update activity log
+            updateActivityLog();
+            
+            // Set up theme
+            setupTheme();
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Theme toggle
+            themeToggle.addEventListener('change', toggleTheme);
+            
+            // Editor events
+            editor.addEventListener('input', () => {
+                calculateStats();
+                updatePreview();
+                updateKeywordCloud();
+            });
+            
+            // Word goal event
+            wordGoal.addEventListener('change', updateGoalProgress);
+            
+            // Button events
+            document.getElementById('save-btn').addEventListener('click', saveProject);
+            document.getElementById('export-txt').addEventListener('click', exportTXT);
+            document.getElementById('export-pdf').addEventListener('click', exportPDF);
+            document.getElementById('clear-btn').addEventListener('click', clearEditor);
+            document.getElementById('grammar-btn').addEventListener('click', checkGrammar);
+            document.getElementById('create-project').addEventListener('click', createProject);
+            
+            // AI buttons
+            document.querySelectorAll('.ai-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const action = btn.getAttribute('data-action');
+                    runAI(action);
+                });
+            });
+            
+            // Pomodoro timer
+            startPomodoroBtn.addEventListener('click', togglePomodoro);
+            resetPomodoroBtn.addEventListener('click', resetPomodoro);
+        }
+
+        // Calculate text statistics
+        function calculateStats() {
+            currentText = editor.value;
+            const text = currentText;
+            
+            // Word count
+            const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            wordCount.textContent = words;
+            
+            // Character count
+            const chars = text.length;
+            charCount.textContent = chars;
+            
+            // Character count without spaces
+            const charsNoSpaces = text.replace(/\s+/g, '').length;
+            
+            // Sentence count
+            const sentences = text.split(/[.!?]+\s/).filter(Boolean).length;
+            sentenceCount.textContent = sentences;
+            
+            // Paragraph count
+            const paragraphs = text.split(/\n+/).filter(p => p.trim().length).length;
+            paragraphCount.textContent = paragraphs;
+            
+            // Reading time (200 words per minute)
+            const readingTimeMin = words / 200;
+            readingTime.textContent = Math.ceil(readingTimeMin);
+            
+            // Speaking time (130 words per minute)
+            const speakingTimeMin = words / 130;
+            speakingTime.textContent = Math.ceil(speakingTimeMin);
+            
+            // Update goal progress
+            updateGoalProgress();
+        }
+
+        // Update goal progress
+        function updateGoalProgress() {
+            const words = parseInt(wordCount.textContent);
+            const goal = parseInt(wordGoal.value);
+            const percentage = Math.min(100, Math.round((words / Math.max(1, goal)) * 100));
+            
+            goalProgress.style.width = `${percentage}%`;
+            progressText.textContent = `${words}/${goal} words (${percentage}%)`;
+            
+            // Change color based on progress
+            if (percentage >= 100) {
+                goalProgress.classList.remove('bg-gradient-to-r', 'from-green-500', 'to-green-600');
+                goalProgress.classList.add('bg-gradient-to-r', 'from-green-600', 'to-green-700');
+            } else if (percentage >= 75) {
+                goalProgress.classList.remove('bg-gradient-to-r', 'from-green-600', 'to-green-700');
+                goalProgress.classList.add('bg-gradient-to-r', 'from-green-500', 'to-green-600');
+            }
+        }
+
+        // Update preview with highlighted grammar suggestions
+        function updatePreview() {
+            const text = editor.value;
+            
+            if (grammarMatches.length === 0) {
+                preview.innerHTML = text.replace(/\n/g, '<br>');
+                return;
+            }
+            
+            let highlightedText = '';
+            let lastIndex = 0;
+            
+            // Sort matches by offset
+            const sortedMatches = [...grammarMatches].sort((a, b) => a.offset - b.offset);
+            
+            for (const match of sortedMatches) {
+                // Add text before the match
+                highlightedText += text.slice(lastIndex, match.offset);
+                
+                // Add the highlighted match
+                highlightedText += `<span class="mark-highlight" title="${match.message}">${text.slice(match.offset, match.offset + match.length)}</span>`;
+                
+                lastIndex = match.offset + match.length;
+            }
+            
+            // Add remaining text
+            highlightedText += text.slice(lastIndex);
+            
+            preview.innerHTML = highlightedText.replace(/\n/g, '<br>');
+        }
+
+        // Update keyword cloud
+        function updateKeywordCloud() {
+            const text = editor.value.toLowerCase();
+            const words = text.split(/\s+/).filter(word => word.length > 3);
+            const freq = {};
+            
+            words.forEach(word => {
+                const cleanWord = word.replace(/[^a-z0-9]/gi, '');
+                if (cleanWord) {
+                    freq[cleanWord] = (freq[cleanWord] || 0) + 1;
+                }
+            });
+            
+            // Get top 10 keywords
+            const keywords = Object.entries(freq)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10)
+                .map(([word, count]) => ({ word, count }));
+            
+            // Clear previous keywords
+            keywordCloud.innerHTML = '';
+            
+            // Add new keywords
+            keywords.forEach(kw => {
+                const span = document.createElement('span');
+                span.textContent = kw.word;
+                span.title = `Used ${kw.count} times`;
+                keywordCloud.appendChild(span);
+            });
+            
+            if (keywords.length === 0) {
+                keywordCloud.innerHTML = '<span class="text-gray-500">No keywords yet</span>';
+            }
+        }
+
+        // Check grammar (simulated)
+        function checkGrammar() {
+            const text = editor.value;
+            
+            // Simulate API call delay
+            const loadingBtn = document.getElementById('grammar-btn');
+            loadingBtn.innerHTML = 'Checking...';
+            loadingBtn.disabled = true;
+            
+            setTimeout(() => {
+                // Simulated grammar matches
+                grammarMatches = [];
+                
+                // Find some common issues
+                if (text.includes(' a ')) {
+                    grammarMatches.push({
+                        offset: text.indexOf(' a '),
+                        length: 3,
+                        message: "Consider using 'an' if the next word starts with a vowel sound"
+                    });
+                }
+                
+                if (text.includes('their') && text.includes('there')) {
+                    const index = text.indexOf('their');
+                    grammarMatches.push({
+                        offset: index,
+                        length: 5,
+                        message: "Make sure you're using the correct form of 'their/there/they're'"
+                    });
+                }
+                
+                if (text.includes('very')) {
+                    const index = text.indexOf('very');
+                    grammarMatches.push({
+                        offset: index,
+                        length: 4,
+                        message: "Consider using a stronger adjective instead of 'very + adjective'"
+                    });
+                }
+                
+                // Show grammar results
+                if (grammarMatches.length > 0) {
+                    grammarResults.classList.remove('hidden');
+                    suggestionsList.innerHTML = '';
+                    
+                    grammarMatches.forEach(match => {
+                        const li = document.createElement('li');
+                        li.textContent = match.message;
+                        suggestionsList.appendChild(li);
+                    });
+                } else {
+                    grammarResults.classList.add('hidden');
+                    alert('No grammar issues found! Your text looks good.');
+                }
+                
+                // Update preview with highlights
+                updatePreview();
+                
+                // Reset button
+                loadingBtn.innerHTML = 'Grammar Check';
+                loadingBtn.disabled = false;
+                
+                // Log activity
+                logActivity(`Grammar check completed - ${grammarMatches.length} suggestions`);
+            }, 1500);
+        }
+
+        // Run AI action (simulated)
+        function runAI(action) {
+            const text = editor.value;
+            
+            if (!text.trim()) {
+                alert('Please enter some text first');
+                return;
+            }
+            
+            // Show loading state
+            const buttons = document.querySelectorAll('.ai-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="animate-spin inline-block w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full"></span> Processing...`;
+            });
+            
+            // Simulate API call delay
+            setTimeout(() => {
+                let result = text;
+                
+                switch (action) {
+                    case 'improve':
+                        result = improveText(text);
+                        break;
+                    case 'rewrite':
+                        result = rewriteText(text);
+                        break;
+                    case 'summarize':
+                        result = summarizeText(text);
+                        break;
+                }
+                
+                // Update editor with result
+                editor.value = result;
+                
+                // Recalculate stats
+                calculateStats();
+                updatePreview();
+                updateKeywordCloud();
+                
+                // Reset buttons
+                buttons.forEach(btn => {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>AI ${btn.getAttribute('data-action').charAt(0).toUpperCase() + btn.getAttribute('data-action').slice(1)}</span>`;
+                });
+                
+                // Log activity
+                logActivity(`AI ${action} completed`);
+                
+                alert(`AI ${action} completed successfully!`);
+            }, 2000);
+        }
+
+        // Simulated AI functions
+        function improveText(text) {
+            return text.replace(/\b(\w)(\w*)\b/g, (match, first, rest) => {
+                return first.toUpperCase() + rest;
+            }).replace(/\.\s+([a-z])/g, (match, letter) => {
+                return `. ${letter.toUpperCase()}`;
+            });
+        }
+
+        function rewriteText(text) {
+            const replacements = {
+                'good': 'excellent',
+                'bad': 'suboptimal',
+                'big': 'large',
+                'small': 'compact',
+                'important': 'crucial',
+                'show': 'demonstrate',
+                'help': 'assist',
+                'use': 'utilize'
+            };
+            
+            return text.split(' ').map(word => {
+                const lowerWord = word.toLowerCase();
+                return replacements[lowerWord] || word;
+            }).join(' ');
+        }
+
+        function summarizeText(text) {
+            const sentences = text.split(/[.!?]+\s/);
+            if (sentences.length <= 2) return text;
+            
+            return sentences.slice(0, 2).join('. ') + '.';
+        }
+
+        // Toggle theme
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('bg-gray-900', isDarkMode);
+            document.body.classList.toggle('text-gray-100', isDarkMode);
+            
+            // Save theme preference
+            localStorage.setItem('wordcounter-theme', isDarkMode ? 'dark' : 'light');
+        }
+
+        // Set up theme from localStorage
+        function setupTheme() {
+            const savedTheme = localStorage.getItem('wordcounter-theme');
+            if (savedTheme === 'dark') {
+                isDarkMode = true;
+                themeToggle.checked = true;
+                document.body.classList.add('bg-gray-900', 'text-gray-100');
+            }
+        }
+
+        // Pomodoro timer functions
+        function togglePomodoro() {
+            if (pomodoroInterval) {
+                clearInterval(pomodoroInterval);
+                pomodoroInterval = null;
+                startPomodoroBtn.textContent = 'Start';
+                startPomodoroBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                startPomodoroBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                document.getElementById('timer-display').parentElement.classList.remove('pomodoro-active');
+            } else {
+                startPomodoroBtn.textContent = 'Stop';
+                startPomodoroBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                startPomodoroBtn.classList.add('bg-red-500', 'hover:bg-red-600');
+                document.getElementById('timer-display').parentElement.classList.add('pomodoro-active');
+                
+                pomodoroInterval = setInterval(() => {
+                    pomodoroSecondsLeft--;
+                    
+                    if (pomodoroSecondsLeft <= 0) {
+                        clearInterval(pomodoroInterval);
+                        pomodoroInterval = null;
+                        startPomodoroBtn.textContent = 'Start';
+                        startPomodoroBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                        startPomodoroBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                        document.getElementById('timer-display').parentElement.classList.remove('pomodoro-active');
+                        
+                        alert('Pomodoro session completed! Take a break.');
+                        pomodoroSecondsLeft = 25 * 60;
+                    }
+                    
+                    updateTimerDisplay();
+                }, 1000);
+            }
+        }
+
+        function resetPomodoro() {
+            if (pomodoroInterval) {
+                clearInterval(pomodoroInterval);
+                pomodoroInterval = null;
+            }
+            
+            pomodoroSecondsLeft = 25 * 60;
+            updateTimerDisplay();
+            
+            startPomodoroBtn.textContent = 'Start';
+            startPomodoroBtn.classList.remove('bg-red-500', 'hover:bg-red-600');
+            startPomodoroBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+            document.getElementById('timer-display').parentElement.classList.remove('pomodoro-active');
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(pomodoroSecondsLeft / 60);
+            const seconds = pomodoroSecondsLeft % 60;
+            timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // Project management
+        function saveProject() {
+            const title = document.getElementById('document-title').value || 'Untitled';
+            const text = editor.value;
+            
+            const project = {
+                id: Date.now(),
+                title,
+                text,
+                date: new Date().toLocaleString(),
+                wordCount: parseInt(wordCount.textContent)
+            };
+            
+            projects.unshift(project);
+            updateProjectsList();
+            
+            // Save to localStorage
+            localStorage.setItem('wordcounter-projects', JSON.stringify(projects));
+            
+            // Log activity
+            logActivity(`Project "${title}" saved`);
+            
+            alert(`Project "${title}" saved successfully!`);
+        }
+
+        function createProject() {
+            const title = newProjectTitle.value.trim();
+            
+            if (!title) {
+                alert('Please enter a project title');
+                return;
+            }
+            
+            document.getElementById('document-title').value = title;
+            saveProject();
+            newProjectTitle.value = '';
+        }
+
+        function loadProject(id) {
+            const project = projects.find(p => p.id === id);
+            
+            if (project) {
+                document.getElementById('document-title').value = project.title;
+                editor.value = project.text;
+                
+                // Recalculate stats
+                calculateStats();
+                updatePreview();
+                updateKeywordCloud();
+                
+                // Log activity
+                logActivity(`Project "${project.title}" loaded`);
+            }
+        }
+
+        function deleteProject(id) {
+            if (confirm('Are you sure you want to delete this project?')) {
+                projects = projects.filter(p => p.id !== id);
+                updateProjectsList();
+                
+                // Save to localStorage
+                localStorage.setItem('wordcounter-projects', JSON.stringify(projects));
+                
+                // Log activity
+                logActivity('Project deleted');
+            }
+        }
+
+        function updateProjectsList() {
+            projectsList.innerHTML = '';
+            
+            if (projects.length === 0) {
+                projectsList.innerHTML = '<p class="text-gray-500 text-sm text-center">No projects yet</p>';
+                return;
+            }
+            
+            projects.slice(0, 5).forEach(project => {
+                const div = document.createElement('div');
+                div.className = 'p-3 border border-gray-200 rounded-lg flex justify-between items-center';
+                div.innerHTML = `
+                    <div>
+                        <div class="font-medium truncate max-w-[120px]">${project.title}</div>
+                        <div class="text-xs text-gray-500">${project.date} • ${project.wordCount} words</div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="load-project px-2 py-1 text-sm bg-indigo-100 text-indigo-700 rounded-lg hover:bg-indigo-200 transition-colors" data-id="${project.id}">
+                            Load
+                        </button>
+                        <button class="delete-project px-2 py-1 text-sm bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors" data-id="${project.id}">
+                            Delete
+                        </button>
+                    </div>
+                `;
+                
+                projectsList.appendChild(div);
+            });
+            
+            // Add event listeners to buttons
+            document.querySelectorAll('.load-project').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    loadProject(id);
+                });
+            });
+            
+            document.querySelectorAll('.delete-project').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    deleteProject(id);
+                });
+            });
+        }
+
+        // Export functions
+        function exportTXT() {
+            const title = document.getElementById('document-title').value || 'document';
+            const text = editor.value;
+            
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${title}.txt`;
+            a.click();
+            
+            URL.revokeObjectURL(url);
+            
+            // Log activity
+            logActivity(`Exported as TXT: ${title}`);
+        }
+
+        function exportPDF() {
+            const title = document.getElementById('document-title').value || 'document';
+            const text = editor.value;
+            
+            const doc = new jsPDF();
+            doc.text(text, 10, 10);
+            doc.save(`${title}.pdf`);
+            
+            // Log activity
+            logActivity(`Exported as PDF: ${title}`);
+        }
+
+        // Clear editor
+        function clearEditor() {
+            if (confirm('Are you sure you want to clear the editor?')) {
+                editor.value = '';
+                document.getElementById('document-title').value = 'Untitled Document';
+                grammarMatches = [];
+                
+                // Recalculate stats
+                calculateStats();
+                updatePreview();
+                updateKeywordCloud();
+                
+                // Hide grammar results
+                grammarResults.classList.add('hidden');
+                
+                // Log activity
+                logActivity('Editor cleared');
+            }
+        }
+
+        // Activity log
+        function logActivity(message) {
+            activityLog.unshift({
+                time: new Date().toLocaleTimeString(),
+                message
+            });
+            
+            // Keep only the last 10 activities
+            activityLog = activityLog.slice(0, 10);
+            
+            // Save to localStorage
+            localStorage.setItem('wordcounter-activity', JSON.stringify(activityLog));
+            
+            // Update UI
+            updateActivityLog();
+        }
+
+        function updateActivityLog() {
+            activityLogList.innerHTML = '';
+            
+            if (activityLog.length === 0) {
+                activityLogList.innerHTML = '<li class="text-gray-500 text-center">No activities yet</li>';
+                return;
+            }
+            
+            activityLog.forEach(activity => {
+                const li = document.createElement('li');
+                li.className = 'p-2 border-b border-gray-100 last:border-b-0';
+                li.innerHTML = `<span class="text-xs text-gray-500">${activity.time}</span>: ${activity.message}`;
+                activityLogList.appendChild(li);
+            });
+        }
+
+        // Load saved data from localStorage
+        function loadSavedData() {
+            // Load projects
+            const savedProjects = localStorage.getItem('wordcounter-projects');
+            if (savedProjects) {
+                projects = JSON.parse(savedProjects);
+            }
+            
+            // Load activity log
+            const savedActivity = localStorage.getItem('wordcounter-activity');
+            if (savedActivity) {
+                activityLog = JSON.parse(savedActivity);
+            }
+            
+            // Load current text if any
+            const savedText = localStorage.getItem('wordcounter-draft');
+            if (savedText) {
+                editor.value = savedText;
+            }
+            
+            // Load title if any
+            const savedTitle = localStorage.getItem('wordcounter-title');
+            if (savedTitle) {
+                document.getElementById('document-title').value = savedTitle;
+            }
+        }
+
+        // Auto-save draft
+        setInterval(() => {
+            localStorage.setItem('wordcounter-draft', editor.value);
+            localStorage.setItem('wordcounter-title', document.getElementById('document-title').value);
+        }, 5000);
+
+        // Initialize the application
+        init();
+    </script>
+</body>
+</html>
